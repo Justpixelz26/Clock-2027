@@ -22,12 +22,10 @@ export function Enter({ s, down }: { s: State | null; down: boolean }) {
   const refresh = async () => setMe(await api<Me>("me"));
   const min = s ? coins(s.holderMinimum) : "100,000", auto = Boolean(me?.holds && !me.left), isIn = Boolean(me?.signedUp || auto), needRobot = Boolean(s?.turnstileSiteKey) && !token;
   return (
-    <section id="enter" className="enter wrap">
-      <div>
-        <h2>Enter once, stay in every round</h2>
-        <p>You don’t need to buy or hold $CLOCK. Connect a Solana wallet and sign a free message. It isn’t a transaction and can’t move your funds.</p>
-        <p>Wallets holding {min} $CLOCK or more are in automatically. Every wallet gets one entry, so holding more doesn’t improve the odds.</p>
-      </div>
+    <div className="panel">
+      <h2>Every wallet gets one bar</h2>
+      <p className="lede">Sign a free message once and you’re in every round. You don’t need the coin. Holding more of it doesn’t get you more bars.</p>
+      {s && <dl className="counts"><div><dt>Wallets in the next draw</dt><dd>{s.eligible.toLocaleString("en-US")}</dd></div><div><dt>Signed up free</dt><dd>{s.signups.toLocaleString("en-US")}</dd></div><div><dt>In by holding $CLOCK</dt><dd>{s.holders ? s.holders.entered.toLocaleString("en-US") : "After launch"}</dd></div></dl>}
       <div className="desk">
         {me?.wallet && isIn ? <>
           <p className="yes">{me.signedUp ? "You’re entered in every round from now on." : `You’re in automatically while this wallet holds ${min} $CLOCK.`}</p>
@@ -45,6 +43,7 @@ export function Enter({ s, down }: { s: State | null; down: boolean }) {
         {error && <p className="bad" role="alert">{error}</p>}
         {me?.wallet && <p className="fine">Connected as {short(me.wallet)}. <button className="plain" onClick={() => run(async () => { await api("logout", {}); setMe({ wallet: null }); })}>Sign out</button></p>}
       </div>
-    </section>
+      {!isIn && <p className="fine">Wallets holding {min} $CLOCK or more are entered automatically, with the same odds.</p>}
+    </div>
   );
 }

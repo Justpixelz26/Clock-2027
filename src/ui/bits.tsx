@@ -1,16 +1,10 @@
 import { useState } from "react";
-import { TARGET, sol } from "../../shared/config";
+import { sol } from "../../shared/config";
 import type { Chain, State } from "../api";
 import { ago } from "../lib";
 export function ChainStatus({ chain }: { chain: Chain }) {
   const slot = chain.slot?.toLocaleString("en-US");
   return <p className="chain" data-state={chain.state} role="status"><i aria-hidden="true" />{chain.state === "live" ? <span>Synced with Solana, slot&nbsp;<b>{slot}</b></span> : chain.state === "stale" ? <span>Solana isn’t answering. Counting on from its last reading, {ago(chain.age)} ago</span> : chain.state === "none" ? <span>Solana’s clock is unavailable. Showing this device’s time</span> : <span>Connecting to Solana…</span>}</p>;
-}
-export function CA({ mint, launched }: { mint: string | null; launched: boolean }) {
-  const [ok, setOk] = useState(false);
-  if (!mint) return <p className="ca none">Contract address: not live yet</p>;
-  const copy = async () => { try { await navigator.clipboard.writeText(mint); setOk(true); setTimeout(() => setOk(false), 1800); } catch { getSelection()?.selectAllChildren(document.getElementById("ca")!); } };
-  return <div className="ca"><span>{launched ? "Contract address" : "Contract address, launching soon"}</span><code id="ca">{mint}</code><button onClick={copy} aria-live="polite">{ok ? "Copied" : "Copy"}</button></div>;
 }
 /** What is happening with gifts right now, in one line */
 export function giftLine(s: State | null, down: boolean): string {
@@ -25,4 +19,8 @@ export function giftLine(s: State | null, down: boolean): string {
   if (s.funds && !s.funds.enough) return `Not enough creator fees yet. Rounds are skipped below ${sol(s.minGift)} SOL, and what’s there rolls over.`;
   return "One wallet is drawn at the end of this countdown.";
 }
-export const isNewYear = (now: number) => now >= TARGET;
+/** The contract address in the header: the full address, one tap to copy. */
+export function TopCA({ mint }: { mint: string }) {
+  const [ok, setOk] = useState(false), copy = async () => { try { await navigator.clipboard.writeText(mint); setOk(true); setTimeout(() => setOk(false), 1800); } catch { setOk(false); } };
+  return <button className="topca" onClick={copy} aria-label={`Copy contract address ${mint}`}><span>CA</span><code>{mint}</code><b aria-live="polite">{ok ? "Copied" : "Copy"}</b></button>;
+}

@@ -4,8 +4,8 @@ export type Round = { id: number; status: "open" | "committed" | "drawn" | "payi
 export type State = {
   now: number; stage: "setup" | "live" | "paused" | "ended"; mint: string | null; launched: boolean; treasury: string | null; xUrl: string | null; streamUrl: string | null; rulesVersion: string; sponsor: { name: string; contact: string } | null;
   turnstileSiteKey: string | null; signupOpen: boolean; intervalMinutes: number; nextAt: number | null; endsAt: number | null; cap: string; minGift: string; holderMinimum: string;
-  funds: { ready: string; pending: string | null; estimate: string; enough: boolean; takenAt: string; stale: boolean } | null; feeRoute: { ok: boolean; locked: boolean } | null;
-  eligible: number; signups: number; holders: { count: number; entered: number; at: string } | null; totals: { gifts: number; distributed: string }; current: Round[]; history: Round[]; latest: Round | null;
+  funds: { wallet: string; reserve: string; feesIn: string; network: string; ready: string; pending: string | null; estimate: string; enough: boolean; takenAt: string; stale: boolean } | null; feeRoute: { ok: boolean; locked: boolean } | null;
+  eligible: number; signups: number; holders: { count: number; entered: number; at: string } | null; transactions: { signature: string; direction: "in" | "out"; lamports: string; type: "creator_fee" | "gift" | "deposit" | "network" | "other"; at: string | null }[]; totals: { gifts: number; distributed: string }; current: Round[]; history: Round[]; latest: Round | null;
 };
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api/${path}`, body === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

@@ -15,8 +15,8 @@ export function History({ s }: { s: State | null }) {
   const [older, setOlder] = useState<Round[]>([]), [end, setEnd] = useState(false), base = [...(s?.current.filter((d) => d.winner) ?? []), ...(s?.history ?? [])], seen = new Set(base.map((d) => d.id)), all = [...base, ...older.filter((d) => !seen.has(d.id))];
   const more = async () => { const next = await api<Round[]>(`history?before=${all.at(-1)!.id}`).catch(() => null); if (!next) return; setOlder([...older, ...next]); if (next.length < 30) setEnd(true); };
   return (
-    <section id="gifts" className="wrap history">
-      <h2>Every gift so far</h2>
+    <section className="wrap history">
+      <h2>Every round</h2>
       {!all.length ? <p>No rounds yet. The first one shows up here with its payment on Solana.</p> : <>
         <table><thead><tr><th>Round</th><th>Wallet</th><th>SOL</th><th>Time</th><th>Status</th></tr></thead><tbody>
           {all.map((d) => <tr key={d.id} data-status={d.status}>
