@@ -96,13 +96,14 @@ export function createApp(h: HttpEnv) {
             where wallet <> all($2::text[]) and wallet not in (select wallet from clk.signups where left_at is not null)`, [s.mint ?? "", [s.treasury ?? "", ...h.adminWallets]]),
       engine.get<any>("fee_route"), engine.get<any>("holders"),
     ]);
+    const hold = await engine.held(s);
     const [ledger, txs] = await Promise.all([
       db.q("select coalesce(sum(lamports) filter (where type='creator_fee'),0)::text as fees, coalesce(sum(fee_lamports),0)::text as network from clk.treasury_tx"),
       // Every movement in or out is listed. Only spam transfers too small to matter are left out.
       db.q("select signature,direction,lamports::text,type,block_time as at from clk.treasury_tx where direction <> 'none' and (direction = 'out' or lamports >= 100000) order by slot desc limit 8"),
     ]);
     const signups = (await db.q("select count(*)::int as n from clk.signups where left_at is null"))[0].n;
-    const t = snap[0], free = t ? BigInt(String(t.confirmed_lamports)) - s.feeReserve - RENT_MINIMUM - (await engine.reserved()) : 0n, ready = free > 0n ? free : 0n;
+    const t = snap[0], free = t ? BigInt(String(t.confirmed_lamports)) - hold - RENT_MINIMUM - (await engine.reserved()) : 0n, ready = free > 0n ? free : 0n;
     const pending = t?.pending_lamports == null ? null : BigInt(String(t.pending_lamports)), total = ready + (pending ?? 0n);
     const at = nextDraw(now(), s.intervalMinutes, s.startsAt, s.endsAt), current = live.find((d) => at !== null && +new Date(d.selects_at) === at);
     const estimate = current ? BigInt(String(current.gift_lamports)) : total < s.cap ? total : s.cap;
@@ -111,7 +112,7 @@ export function createApp(h: HttpEnv) {
       streamUrl: s.streamUrl ?? (s.mint ? `https://pump.fun/coin/${s.mint}` : null), rulesVersion: RULES_VERSION, sponsor: s.sponsorName ? { name: s.sponsorName, contact: s.sponsorContact } : null,
       turnstileSiteKey: h.turnstileSecret ? h.turnstileSiteKey : null, signupOpen: signupOpen(s),
       intervalMinutes: s.intervalMinutes, nextAt: at, endsAt: s.endsAt, cap: s.cap, minGift: s.minGift, holderMinimum: s.holderMinimum,
-      funds: t ? { wallet: t.confirmed_lamports, reserve: s.feeReserve + RENT_MINIMUM, feesIn: ledger[0].fees, network: ledger[0].network, ready, pending, estimate, enough: estimate >= s.minGift, takenAt: t.taken_at, stale: now() - +new Date(t.taken_at) > 5 * 60_000 } : null,
+      funds: t ? { wallet: t.confirmed_lamports, reserve: hold + RENT_MINIMUM, feesIn: ledger[0].fees, network: ledger[0].network, ready, pending, estimate, enough: estimate >= s.minGift, takenAt: t.taken_at, stale: now() - +new Date(t.taken_at) > 5 * 60_000 } : null,
       feeRoute: route && s.mint ? { ok: route.ok, locked: route.locked } : null,
       eligible: elig[0].n, signups, holders: s.mint && holders?.mint === s.mint ? { count: holders.count, entered: holders.entered, at: holders.at } : null,
       transactions: txs, totals: { gifts: paid[0].n, distributed: paid[0].total }, current: live.map(publicRound), history: done.map(publicRound), latest: won[0] ? publicRound(won[0]) : null,

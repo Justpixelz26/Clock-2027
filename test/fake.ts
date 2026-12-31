@@ -75,8 +75,11 @@ export class FakeChain implements Chain {
   async ledger(s: string): Promise<LedgerTx | null> {
     const t = this.txs.get(s)!;
     const failed = t.status === "failed";
+    if (t.memo === "deposit") return { signature: s, slot: t.slot, blockTime: 1, failed: false, delta: -t.lamports, fee: 5000n, paidFee: false, programs: [], steps: [], memo: "", counterparty: "owner" };
     return { signature: s, slot: t.slot, blockTime: 1, failed, delta: failed ? -5000n : -t.lamports - 5000n, fee: 5000n, paidFee: true, programs: [], steps: t.memo === "collect" ? ["DistributeCreatorFeesV2"] : [], memo: t.memo, counterparty: t.to ?? null };
   }
+  /** SOL sent in by hand, not from trading fees */
+  deposit(n: bigint) { this.bal += n; const id = `dep${++this.n}`; this.txs.set(id, { lamports: -n, memo: "deposit", status: "finalized", slot: ++this.slot, sends: 1, raw: id }); }
   paidTo = (to: string) => [...this.txs.values()].filter((t) => t.to === to && t.status === "finalized").reduce((n, t) => n + t.lamports, 0n);
 }
 

@@ -121,6 +121,12 @@ export class Engine {
   async get<T>(key: string): Promise<T | null> { return ((await this.db.q("select value from clk.config where key=$1", [key]))[0]?.value as T) ?? null; }
   async reserved() { return big((await this.db.q("select clk.reserved_total() as r"))[0].r); }
 
+  /** What gifts may never touch: the network reserve, or everything that was sent in by hand if that's more. Gifts are paid from creator fees only. */
+  async held(s: Settings) {
+    const own = big((await this.db.q("select coalesce(sum(case when type='deposit' then lamports when type='other' and direction='out' then -lamports else 0 end),0)::bigint as n from clk.treasury_tx where status='finalized'"))[0].n);
+    return own > s.feeReserve ? own : s.feeReserve;
+  }
+
   async snapshot(s: Settings) {
     const { lamports, slot } = await this.e.chain.balance(s.treasury!);
     let pending: bigint | null = null;
@@ -131,7 +137,7 @@ export class Engine {
         pending = route.treasuryBps ? ((await this.e.chain.pendingFees(s.mint)) * BigInt(route.treasuryBps)) / 10_000n : 0n;
       } catch { pending = null; } // Unknown is shown as unknown, never as zero.
     }
-    const reserved = await this.reserved(), raw = lamports - s.feeReserve - RENT_MINIMUM - reserved, spendable = raw > 0n ? raw : 0n;
+    const reserved = await this.reserved(), raw = lamports - (await this.held(s)) - RENT_MINIMUM - reserved, spendable = raw > 0n ? raw : 0n;
     const price = await this.get<{ micros: string; at: string }>("price"), holders = await this.get<{ count: number; at: string }>("holders");
     await this.db.q(
       "insert into clk.snapshots(slot,confirmed_lamports,pending_lamports,reserved_lamports,spendable_lamports,sol_usd_micros,price_at,holders,holders_at,taken_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
@@ -186,12 +192,13 @@ export class Engine {
       const route = await this.e.chain.feeRoute(s.mint!, s.treasury!);
       if (!route.ok) reason = route.reason ?? "The creator fee route couldn't be verified";
       else {
-        const { lamports, slot } = await this.e.chain.balance(s.treasury!), left = lamports - s.feeReserve - RENT_MINIMUM - (await this.reserved()), has = left > 0n ? left : 0n;
+        await this.reconcile(s); // A deposit made a minute ago must not be mistaken for fees.
+        const hold = await this.held(s), { lamports, slot } = await this.e.chain.balance(s.treasury!), left = lamports - hold - RENT_MINIMUM - (await this.reserved()), has = left > 0n ? left : 0n;
         reason = has < s.minGift ? `Not enough creator fees: ${sol(has, 4)} SOL available, ${sol(s.minGift)} SOL needed` : "The previous payment was still being confirmed";
         // With less than the cap ready, wait one more minute in case more fees arrive.
         if (!late && (has >= s.cap || lead <= CLOSE_LEAD + 90_000)) {
           const [{ id }] = await this.db.q("select clk.open_drawing($1,$2::bigint,$3::bigint,$4::bigint,$5::bigint,$6::bigint,$7,$8,$9,$10,$11::bigint,$12) as id",
-            [key, lamports, slot, s.feeReserve + RENT_MINIMUM, s.cap, s.minGift, iso(now), iso(at - CLOSE_LEAD), iso(at), DRAND.chain, roundAt(Math.ceil(at / 1000)), RULES_VERSION]);
+            [key, lamports, slot, hold + RENT_MINIMUM, s.cap, s.minGift, iso(now), iso(at - CLOSE_LEAD), iso(at), DRAND.chain, roundAt(Math.ceil(at / 1000)), RULES_VERSION]);
           if (id) return { opened: Number(id) };
         }
       }
@@ -341,7 +348,7 @@ export class Engine {
     const s = await this.current(), notes: string[] = [];
     let wallets: string[] = [], available: bigint | null = null;
     try { wallets = await this.eligible(s, iso(this.e.now() + 1)); } catch (e) { notes.push((e as Error).message); }
-    if (s.treasury) try { const l = (await this.e.chain.balance(s.treasury)).lamports - s.feeReserve - RENT_MINIMUM - (await this.reserved()); available = l > 0n ? l : 0n; } catch { notes.push("The payout wallet's balance can't be read"); }
+    if (s.treasury) try { const l = (await this.e.chain.balance(s.treasury)).lamports - (await this.held(s)) - RENT_MINIMUM - (await this.reserved()); available = l > 0n ? l : 0n; } catch { notes.push("The payout wallet's balance can't be read"); }
     const gift = available === null ? 0n : ((available < s.cap ? available : s.cap) / 100_000n) * 100_000n;
     if (gift < s.minGift) notes.push(`A real round would be skipped: ${sol(available ?? 0n, 4)} SOL available, ${sol(s.minGift)} SOL needed`);
     let winner: string | null = null; const round = roundAt(Math.floor(this.e.now() / 1000)) - 2;

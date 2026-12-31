@@ -14,7 +14,7 @@ async function rig(username = "2027_Clock") {
 }
 it("posts each paid winner once, with the wallet and the payment link", async () => {
   const r = await rig(), a = await r.approve(); expect(a.html).toContain("@2027_Clock is connected"); expect(a.to.searchParams.get("redirect_uri")).toBe("https://2027clock.com/api/x/callback");
-  await r.run(21); const d = await r.rounds(), t = r.sent(); expect(t).toHaveLength(2); expect(t[0]).toContain(d[0].winner_wallet); expect(t[0]).toContain(`https://solscan.io/tx/${d[0].payout_signature}`); expect(t[0]).toContain("0.1 SOL");
+  await r.run(21); const d = await r.rounds(), t = r.sent(); expect(t).toHaveLength(2); expect(t[0]).toContain(d[0].winner_wallet); expect(t[0]).toContain(`https://solscan.io/tx/${d[0].payout_signature}`); expect(t[0]).toContain("0.1 SOL"); expect(t[0]).toContain("from $CLOCK creator fees");
   await r.set("xLinks", false); await r.run(10); expect(r.sent()[2]).not.toContain("http"); await r.set("xPosts", false); await r.run(10); expect(r.sent()).toHaveLength(3);
   expect(JSON.stringify(await (await r.get("state")).json())).not.toMatch(/x_tokens|"a1"/);
 });

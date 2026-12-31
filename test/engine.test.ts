@@ -30,6 +30,13 @@ describe("a normal round", () => {
     expect((await w.rounds()).map((d) => d.gift_lamports)).toEqual([SOL / 10n, SOL]);
   });
 });
+describe("only creator fees become gifts", () => {
+  it("never gives away what the owner sent in, and still pays from fees", async () => {
+    const w = await go(-KEEP); w.chain.deposit(SOL / 2n); await w.run(10); expect((await w.rounds())[0].status).toBe("skipped"); expect((await w.engine.rehearse()).gift).toBe("0");
+    w.chain.pending = SOL / 20n; await w.run(10); const d = (await w.rounds())[1]; expect(d.status).toBe("paid"); expect(d.gift_lamports).toBeLessThanOrEqual(SOL / 20n); expect(d.gift_lamports).toBeGreaterThan(SOL / 25n); expect(w.chain.bal).toBeGreaterThanOrEqual(SOL / 2n);
+    w.chain.deposit(SOL); await w.run(10); expect((await w.rounds())[2].status).toBe("skipped"); expect(w.chain.bal).toBeGreaterThanOrEqual((SOL * 3n) / 2n);
+  });
+});
 describe("who takes part", () => {
   it("one entry per wallet, however many coins, without pools, the owner, the payout wallet or people who left", async () => {
     const w = await world(); w.chain.bal = SOL; const [both, whale, dust, pool, gone] = w.wallets, FULL = 100_000_000_000n; w.engine.e.insiders = [w.wallets[4]];

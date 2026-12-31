@@ -81,5 +81,5 @@ export class XAccount {
 }
 /** The full wallet, and a link to the payment so anyone can check it. X charges far more for a post with a link, so the owner can turn that off. */
 export function winnerPost(p: { sol: string; winner: string; payout: string; entries: number; round: number; link: boolean }) {
-  return `Round ${p.round} winner: ${p.sol} SOL\n\n${p.winner}\n\nPicked at random from ${p.entries.toLocaleString("en-US")} ${p.entries === 1 ? "wallet" : "wallets"}. The payment is confirmed on Solana. $CLOCK${p.link ? `\n\nhttps://solscan.io/tx/${p.payout}` : ""}`;
+  return `Round ${p.round} winner: ${p.sol} SOL\n\n${p.winner}\n\nPicked at random from ${p.entries.toLocaleString("en-US")} ${p.entries === 1 ? "wallet" : "wallets"}. Paid on Solana from $CLOCK creator fees.${p.link ? `\n\nhttps://solscan.io/tx/${p.payout}` : ""}`;
 }
