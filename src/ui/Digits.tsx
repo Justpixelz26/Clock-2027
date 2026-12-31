@@ -6,7 +6,7 @@ const Digit = memo(({ c, x }: { c: string; x: number }) => <g transform={`transl
 /** Seven-segment numbers. Unlit segments stay faintly visible, like on a real display. */
 export const Digits = memo(function Digits({ value, label, className = "" }: { value: string; label?: string; className?: string }) {
   let x = 0; const parts = [...value].map((c, i) => {
-    if (c === ":") { const at = x; x += 21; return <g key={i} className="on"><rect x={at + 1} y={29} width={8.5} height={8.5} /><rect x={at + 1} y={62.5} width={8.5} height={8.5} /></g>; }
+    if (c === ":") { const at = x; x += 21; return <g key={i} className="colon"><rect x={at + 1} y={29} width={8.5} height={8.5} /><rect x={at + 1} y={62.5} width={8.5} height={8.5} /></g>; }
     if (c === ".") { const at = x; x += 21; return <rect key={i} className="on" x={at + 1} y={91} width={9} height={9} />; }
     const at = x; x += 67; return <Digit key={i} c={c} x={at} />;
   });

@@ -32,17 +32,17 @@ export default function App() {
   // Fireworks belong to the moment itself: you were here for it, or arrived within a minute. Never on the device's own clock.
   const real = chain.state === "live" || chain.state === "stale";
   useEffect(() => { if (newYear && real && (before.current || left > -60_000)) setParty(true); before.current = !newYear; }, [newYear, real]);
-  const face = newYear ? "2027" : hms(left), sec = Math.ceil(Math.max(0, left) / 1000) % 60;
+  const face = newYear ? "20:27" : hms(left), sec = Math.ceil(Math.max(0, left) / 1000) % 60;
   const next = s?.nextAt ? s.nextAt - serverNow() : null, running = s?.stage === "live" && next !== null, step = (s?.intervalMinutes ?? 10) * 60_000, bars = 60, lit = running ? Math.ceil((next! / step) * bars) : 0;
   return (
     <>
       <a className="skip" href="#next">Skip to the next gift</a>
       {party && <Burst />}
-      <header className="bar"><a className="brand" href="#top">2027 CLOCK</a><div ref={t.dock} className="dock" aria-hidden="true" /><nav aria-label="Links">{s?.streamUrl && <a href={s.streamUrl} target="_blank" rel="noreferrer">Livestream</a>}{s?.xUrl && <a href={s.xUrl} target="_blank" rel="noreferrer">X</a>}</nav></header>
+      <header className="bar"><a className="brand" href="#top" aria-label="2027 Clock, back to top"><img src="/logo.png" width={480} height={120} alt="" /></a><div ref={t.dock} className="dock" aria-hidden="true" /><nav aria-label="Links">{s?.streamUrl && <a href={s.streamUrl} target="_blank" rel="noreferrer">Livestream</a>}{s?.xUrl && <a href={s.xUrl} target="_blank" rel="noreferrer">X</a>}</nav></header>
       <div ref={t.face} className="face" aria-hidden="true"><Digits value={face} /></div>
       <main id="top">
         <section className="hero wrap" data-new={newYear}>
-          <div ref={t.slot} className="slot" style={{ aspectRatio: newYear ? "257 / 100" : "433 / 100" }} role="timer" aria-label={newYear ? "It is 2027" : "Countdown to 2027"} />
+          <div ref={t.slot} className="slot" style={{ aspectRatio: newYear ? "278 / 100" : "433 / 100" }} role="timer" aria-label={newYear ? "It is 2027" : "Countdown to 2027"} />
           <div className="seconds" aria-hidden="true">{Array.from({ length: 60 }, (_, i) => <i key={i} className={newYear || i < (sec || 60) ? "on" : ""} />)}</div>
           <div className="under"><p className="until">{newYear ? "Happy New Year. It’s 2027 in UTC." : "until January 1, 2027, 00:00:00 UTC"}</p><ChainStatus chain={chain} /></div>
           <div className="pitch">

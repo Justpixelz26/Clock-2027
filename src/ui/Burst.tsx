@@ -12,7 +12,7 @@ export function Burst({ seconds = 40 }: { seconds?: number }) {
       const dt = Math.min(0.05, (t - last) / 1000), on = (t - began) / 1000; last = t;
       if (on < seconds && t > next) {
         next = t + (on < 6 ? 420 : 900); const x = c.width * (0.12 + Math.random() * 0.76), y = c.height * (0.12 + Math.random() * 0.42), n = innerWidth < 700 ? 34 : 64, v = Math.min(c.width, c.height) * (0.34 + Math.random() * 0.22), green = Math.random() < 0.34;
-        for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, s = v * (0.62 + 0.38 * ((i * 7) % 5) / 4); ps.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a, w: 0, life: 1.5 + Math.random() * 0.9, age: 0, col: green ? "#3ddc84" : "#fff", len: 9 + v * 0.03 }); }
+        for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, s = v * (0.62 + 0.38 * ((i * 7) % 5) / 4); ps.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a, w: 0, life: 1.5 + Math.random() * 0.9, age: 0, col: green ? "#2af48f" : "#fff", len: 9 + v * 0.03 }); }
       }
       g.clearRect(0, 0, c.width, c.height); ps = ps.filter((p) => (p.age += dt) < p.life);
       for (const p of ps) {

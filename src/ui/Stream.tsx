@@ -22,9 +22,9 @@ export default function Stream() {
   return (
     <div className="air" data-closing={closing} data-win={Boolean(takeover)} data-new={newYear}>
       {party && <Burst seconds={90} />}
-      <header><b>2027 CLOCK</b><ChainStatus chain={chain} /></header>
+      <header><img src="/logo.png" width={480} height={120} alt="2027 Clock" /><ChainStatus chain={chain} /></header>
       <div className="stage">
-        <Digits value={newYear ? "2027" : hms(left)} />
+        <Digits value={newYear ? "20:27" : hms(left)} />
         <div className="seconds" aria-hidden="true">{Array.from({ length: 60 }, (_, i) => <i key={i} className={newYear || i < (sec || 60) ? "on" : ""} />)}</div>
         <p>{newYear ? "Happy New Year" : "until 2027, by Solana’s clock"}</p>
       </div>
