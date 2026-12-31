@@ -15,14 +15,6 @@ export function Rules({ s }: { s: State | null }) {
         <li><h3>Pay</h3><p>The SOL goes straight to that wallet. It only shows as paid here once Solana has finalised it and the amount and wallet have been checked.</p></li>
       </ol>
     </section>
-    <section className="wrap owner">
-      <h2>What the owner can and can’t do</h2>
-      <div className="pair">
-        <div><h3>Can</h3><ul><li>Pause gifts and payments</li><li>Raise or lower the cap between 0.1 and 1 SOL</li><li>Change the schedule and set an end</li><li>Move SOL out of the payout wallet, because the project holds its key</li></ul></div>
-        <div><h3>Can’t, from this site</h3><ul><li>Pick or change a winner</li><li>Edit a locked list or redo a draw</li><li>Change a gift after it’s announced</li><li>Mark a gift as paid without a payment on Solana</li></ul></div>
-      </div>
-      <p className="lede">The wallet is public, so any transfer out shows up above. Pump.fun can also redirect a coin’s fees through its own takeover process.</p>
-    </section>
     <section className="wrap asks">
       <h2>Questions</h2>
       <div>
