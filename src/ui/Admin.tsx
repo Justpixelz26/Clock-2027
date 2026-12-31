@@ -3,18 +3,21 @@ import { useCallback, useEffect, useState } from "react";
 import { sol } from "../../shared/config";
 import { api } from "../api";
 import { short, solscan } from "../lib";
-import { listWallets, signIn, watchWallets, type Me } from "../wallet";
+import { listWallets, openIn, signIn, watchWallets, type Me } from "../wallet";
 type Data = { settings: Record<string, any>; blockers: string[]; signer: string | null; robotCheck: boolean; feeRoute: { ok: boolean; reason?: string; locked: boolean } | null; balance: any; jobs: any[]; log: any[]; payouts: any[]; txs: any[]; tests: any[] };
 const lam = (v: string) => { if (!/^\d+(\.\d{1,9})?$/.test(v)) throw new Error("Type an amount like 0.25"); const [a, b = ""] = v.split("."); return (BigInt(a) * 1_000_000_000n + BigInt(b.padEnd(9, "0"))).toString(); };
 const local = (t: number | null) => (t ? new Date(t - new Date(t).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : "");
 export default function Admin() {
-  const [wallets, setWallets] = useState<Wallet[]>([]), [me, setMe] = useState<Me | null>(null), [d, setD] = useState<Data | null>(null), [msg, setMsg] = useState("");
+  const [wallets, setWallets] = useState<Wallet[]>([]), [me, setMe] = useState<Me | null>(null), [d, setD] = useState<Data | null>(null), [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
   useEffect(() => { const f = () => setWallets([...listWallets()]); f(); api<Me>("me").then(setMe).catch(() => setMe({ wallet: null })); return watchWallets(f); }, []);
   const load = useCallback(() => api<Data>("admin").then(setD).catch((e) => setMsg(e.message)), []);
   useEffect(() => { if (!me?.admin) return; load(); const i = setInterval(load, 30_000); return () => clearInterval(i); }, [me, load]);
   const act = async (f: () => Promise<unknown>, ok: string) => { setMsg("Working…"); try { await f(); setMsg(ok); await load(); } catch (e) { setMsg((e as Error).message); } };
   const set = (key: string, value: () => unknown) => act(async () => api("admin/set", { key, value: value() }), "Saved. It applies from the next round.");
-  if (!me?.wallet) return <main className="admin wrap"><h1>Admin</h1><p>Sign in with the owner wallet.</p>{wallets.map((w) => <button key={w.name} className="main" onClick={() => signIn(w).then(setMe).catch((e) => setMsg(e.message))}>Connect {w.name}</button>)}{!wallets.length && <a className="main" href={`https://phantom.app/ul/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`}>Open in Phantom</a>}<p role="status">{msg}</p></main>;
+  const join = async (w: Wallet) => { setBusy(true); setMsg(`Check ${w.name} for a message to approve…`); try { setMe(await signIn(w)); setMsg(""); } catch (e) { setMsg(/reject|cancel|denied/i.test((e as Error).message) ? "You cancelled the request in your wallet." : (e as Error).message || "That didn’t work. Try again."); } setBusy(false); };
+  if (!me) return <main className="admin wrap"><h1>Admin</h1><p>Loading…</p></main>;
+  if (!me.wallet) return <main className="admin wrap"><h1>Admin</h1><p>Sign in with the owner wallet.</p>{wallets.map((w) => <button key={w.name} className="main" disabled={busy} onClick={() => join(w)}>{busy ? "Waiting for your wallet…" : `Connect ${w.name}`}</button>)}
+    {!wallets.length && <><a className="main" href={openIn("phantom", "/admin")}>Open in Phantom</a><p>Nothing happened? Open the Phantom app yourself, go to its browser (the search or globe icon), and enter:</p><p><b>{location.host}/admin</b> <button className="plain" onClick={() => navigator.clipboard.writeText(`https://${location.host}/admin`).then(() => setMsg("Copied. Paste it into Phantom’s browser."), () => setMsg("Copying is blocked here. Type the address instead."))}>Copy</button></p></>}<p role="status" className="yes">{msg}</p></main>;
   const out = () => api("logout", {}).then(() => { setMe({ wallet: null }); setD(null); setMsg("Signed out. Switch wallets in your wallet app, then connect again."); }).catch((e) => setMsg(e.message));
   if (!me.admin) return <main className="admin wrap"><h1>Admin</h1><p>You’re signed in as {me.wallet}, which isn’t an owner wallet.</p><button className="main" onClick={out}>Sign out and switch wallet</button><p role="status">{msg}</p></main>;
   if (!d) return <main className="admin wrap"><h1>Admin</h1><p>{msg || "Loading…"}</p></main>;

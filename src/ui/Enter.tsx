@@ -27,7 +27,7 @@ export function Enter({ s, down }: { s: State | null; down: boolean }) {
       <p className="lede">Sign a free message once and you’re in every round. You don’t need the coin. Holding more of it doesn’t get you more bars.</p>
       {s && <dl className="counts"><div><dt>Wallets in the next draw</dt><dd>{s.eligible.toLocaleString("en-US")}</dd></div><div><dt>Signed up free</dt><dd>{s.signups.toLocaleString("en-US")}</dd></div><div><dt>In by holding $CLOCK</dt><dd>{s.holders ? s.holders.entered.toLocaleString("en-US") : "After launch"}</dd></div></dl>}
       <div className="desk">
-        {me?.wallet && isIn ? <>
+        {me?.admin ? <><p>This is an owner wallet, so it can’t enter or win.</p><a className="main" href="/admin">Open admin</a></> : me?.wallet && isIn ? <>
           <p className="yes">{me.signedUp ? "You’re entered in every round from now on." : `You’re in automatically while this wallet holds ${min} $CLOCK.`}</p>
           {me.wins?.map((w) => <p key={w.round} className="yes">You won round {w.round}: {sol(w.gift)} SOL. {w.status === "paid" ? "It’s in your wallet." : "Payment is on its way."}</p>)}
           <button className="plain" disabled={busy} onClick={() => run(async () => { await api("leave", {}); setAgree(false); await refresh(); })}>Take my wallet out</button>

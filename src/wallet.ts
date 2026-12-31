@@ -9,7 +9,9 @@ export function listWallets() { return getWallets().get().filter((w) => "standar
 export function watchWallets(cb: () => void) { const w = getWallets(), a = w.on("register", cb), b = w.on("unregister", cb); return () => { a(); b(); }; }
 
 export async function signIn(wallet: Wallet): Promise<Me> {
-  const { accounts } = await (wallet.features["standard:connect"] as { connect(): Promise<{ accounts: readonly WalletAccount[] }> }).connect();
+  // Some wallets never answer when their window was closed or blocked. Say so instead of waiting forever.
+  const quiet = new Promise<never>((_, no) => setTimeout(() => no(new Error(`${wallet.name} didn’t answer. Unlock ${wallet.name}, reload this page and try again.`)), 25_000));
+  const { accounts } = wallet.accounts.length ? wallet : await Promise.race([(wallet.features["standard:connect"] as { connect(): Promise<{ accounts: readonly WalletAccount[] }> }).connect(), quiet]);
   const account = accounts.find((a) => a.chains.some((c) => c.startsWith("solana:")));
   if (!account) throw new Error(`${wallet.name} didn't share a Solana account.`);
   const { nonce, message } = await api<{ nonce: string; message: string }>(`nonce?wallet=${account.address}`);
@@ -17,7 +19,7 @@ export async function signIn(wallet: Wallet): Promise<Me> {
   await api("session", { wallet: account.address, nonce, signature: bs58.encode(signature) });
   return api<Me>("me");
 }
-export const openIn = (app: "phantom" | "solflare") => {
-  const here = encodeURIComponent(`${location.origin}/#enter`), ref = encodeURIComponent(location.origin);
+export const openIn = (app: "phantom" | "solflare", path = "/#enter") => {
+  const here = encodeURIComponent(location.origin + path), ref = encodeURIComponent(location.origin);
   return app === "phantom" ? `https://phantom.app/ul/browse/${here}?ref=${ref}` : `https://solflare.com/ul/v1/browse/${here}?ref=${ref}`;
 };
