@@ -4,6 +4,7 @@ import { DRAND, canonicalList, commitmentOf, roundAt, selectIndex, timeOfRound, 
 import type { Chain, LedgerTx } from "./chain.js";
 import type { Db, Row } from "./db.js";
 import { jsonSafe, loadSettings, type Settings } from "./settings.js";
+import { winnerPost, type XAccount } from "./x.js";
 
 export type Feeds = { beacon(round: number): Promise<string>; solUsdMicros(): Promise<bigint> };
 export type Env = {
@@ -15,6 +16,8 @@ export type Env = {
   helius: boolean;
   /** The owner's own wallets. They never take part. */
   insiders: string[];
+  /** The project's X account. Missing until its app keys are set. */
+  x?: Pick<XAccount, "poster"> | null;
 };
 const iso = (ms: number) => new Date(ms).toISOString();
 const big = (v: unknown) => BigInt(String(v));
@@ -70,6 +73,7 @@ export class Engine {
     const min = Math.floor(this.e.now() / 60_000), saved = await loadSettings(this.db);
     // Rounds first: a draw or a payment never waits behind bookkeeping.
     await this.job("rounds", `rounds:${min}`, async () => this.advance(await this.current()));
+    await this.announce(saved).catch((e) => console.warn("announce", (e as Error).message));
     if (saved.mint && (await this.get<string>("mint_seen")) !== saved.mint)
       await this.job("launch", `launch:${min}`, async () => { if (!(await this.e.chain.exists(saved.mint!))) return "waiting for launch"; await this.put("mint_seen", saved.mint); return "live"; });
     const s = await this.current();
@@ -225,6 +229,18 @@ export class Engine {
     }
     if (errors.length) throw new Error(errors.join(" | "));
     return { checked: n };
+  }
+  /** One post per gift, only after Solana has confirmed the payment, and only while it's still news. */
+  async announce(s: Settings) {
+    if (!this.e.x || !s.xPosts) return;
+    const due = await this.db.q(`select ${COLUMNS} from clk.drawings where status='paid' and paid_at > $1::timestamptz - interval '20 minutes' order by id`, [iso(this.e.now())]);
+    for (const d of due) await this.job("xpost", `xpost:${d.id}`, async () => {
+      const post = await this.e.x!.poster();
+      if (!post) return { skipped: "X isn't connected" };
+      const text = winnerPost({ sol: sol(d.gift_lamports), winner: d.winner_wallet, payout: d.payout_signature, entries: Number(d.entry_count), round: Number(d.id), link: s.xLinks });
+      try { return { post: await post(text) }; }
+      catch (err) { if (/^X said/.test((err as Error).message)) throw err; return { unsure: (err as Error).message }; } // No answer may still mean it was posted, so it isn't sent twice.
+    });
   }
   private reload = async (id: unknown) => (await this.db.q(`select ${COLUMNS} from clk.drawings where id=$1`, [id]))[0];
   private async void_(id: unknown, reason: string) {

@@ -1,5 +1,7 @@
 /** Everything about the project that isn't a secret. The contract address and links are set in /admin. */
 export const SITE = { name: "2027 Clock", ticker: "CLOCK", tagline: "Every second counts. Every 10 minutes, we give back." };
+/** The only X account the site will post to */
+export const X_HANDLE = "2027_Clock";
 /** January 1, 2027, 00:00:00 UTC */
 export const TARGET = Date.UTC(2027, 0, 1);
 

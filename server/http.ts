@@ -1,13 +1,14 @@
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { BLOCKED_COUNTRIES, BLOCKED_REGIONS, RENT_MINIMUM, RULES_VERSION, SIGNUPS_PER_CONNECTION, nextDraw } from "../shared/config.js";
+import { BLOCKED_COUNTRIES, BLOCKED_REGIONS, RENT_MINIMUM, RULES_VERSION, SIGNUPS_PER_CONNECTION, X_HANDLE, nextDraw } from "../shared/config.js";
 import { ALGORITHM, DRAND } from "../shared/draw.js";
 import { COLUMNS, type Engine } from "./engine.js";
 import type { Row } from "./db.js";
+import type { XAccount } from "./x.js";
 import { jsonSafe, loadSettings, saveSetting, type Settings } from "./settings.js";
 
-export type HttpEnv = { engine: Engine; origin: string | null; cronSecret: string | null; adminWallets: string[]; turnstileSecret: string | null; turnstileSiteKey: string | null };
+export type HttpEnv = { engine: Engine; x?: XAccount | null; origin: string | null; cronSecret: string | null; adminWallets: string[]; turnstileSecret: string | null; turnstileSiteKey: string | null };
 class Stop extends Error { constructor(readonly status: number, message: string) { super(message); } }
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const same = (a: string, b: string) => timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
@@ -72,6 +73,10 @@ export function createApp(h: HttpEnv) {
   const LIST = `select ${COLUMNS} from clk.drawings d`;
   const signupOpen = (s: Settings) => Boolean(s.sponsorName && s.sponsorContact && s.rulesApproved);
 
+  const xReturn = `${h.origin ?? "https://2027clock.com"}/api/x/callback`;
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const page = (title: string, text: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width"><title>${esc(title)}</title><style>body{background:#000;color:#f4f6fb;font:18px/1.5 system-ui;margin:0;padding:18vh 24px;max-width:560px}h1{font-size:32px;line-height:1.15}</style><h1>${esc(title)}</h1><p>${esc(text)}</p>`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+
   // One reading serves everyone for a second, so a busy page can't flood the RPC.
   let read: { at: number; value: Promise<{ unix: number; slot: number }> } | null = null;
   async function clock() {
@@ -110,7 +115,7 @@ export function createApp(h: HttpEnv) {
       feeRoute: route && s.mint ? { ok: route.ok, locked: route.locked } : null,
       eligible: elig[0].n, signups, holders: s.mint && holders?.mint === s.mint ? { count: holders.count, entered: holders.entered, at: holders.at } : null,
       transactions: txs, totals: { gifts: paid[0].n, distributed: paid[0].total }, current: live.map(publicRound), history: done.map(publicRound), latest: won[0] ? publicRound(won[0]) : null,
-      checks: { signer: Boolean(s.treasury && engine.e.signerAddress === s.treasury), helius: engine.e.helius, robotCheck: Boolean(h.turnstileSecret && h.turnstileSiteKey), livePayouts: engine.e.livePayouts },
+      checks: { signer: Boolean(s.treasury && engine.e.signerAddress === s.treasury), helius: engine.e.helius, xKeys: Boolean(h.x), xConnected: h.x ? await h.x.connected() : false, robotCheck: Boolean(h.turnstileSecret && h.turnstileSiteKey), livePayouts: engine.e.livePayouts },
     };
   }
 
@@ -205,6 +210,27 @@ export function createApp(h: HttpEnv) {
       await db.q("insert into clk.signups(wallet,registered_at,left_at) values ($1,$2,$2) on conflict (wallet) do update set left_at=excluded.left_at", [s.wallet, iso(now())]);
       return reply({ ok: true });
     },
+    // The owner opens this once and approves on X. Anyone may start it, but only the project's own X account is accepted at the end.
+    "GET x/connect": async (req) => {
+      if (!h.x) return page("X isn't set up yet", "Add X_CLIENT_ID and X_CLIENT_SECRET in Vercel first, then redeploy.");
+      await limit(`x:${ip(req)}`, 10, 600);
+      const state = randomBytes(24).toString("base64url"), verifier = randomBytes(48).toString("base64url");
+      await db.q("insert into clk.nonces(nonce,wallet,message,expires_at) values ($1,'x-connect',$2,$3)", [state, verifier, iso(now() + 10 * 60_000)]);
+      return new Response(null, { status: 302, headers: { location: h.x.authorizeUrl(state, verifier, xReturn), "cache-control": "no-store" } });
+    },
+    "GET x/callback": async (req, url) => {
+      if (!h.x) return page("X isn't set up yet", "Add X_CLIENT_ID and X_CLIENT_SECRET in Vercel first, then redeploy.");
+      await limit(`x:${ip(req)}`, 10, 600);
+      const code = url.searchParams.get("code"), state = url.searchParams.get("state");
+      const again = "Open 2027clock.com/api/x/connect to try again.";
+      if (!code || !state) return page("X wasn't connected", `The request was cancelled on X. ${again}`);
+      const n = (await db.q("update clk.nonces set used_at=$2 where nonce=$1 and wallet='x-connect' and used_at is null and expires_at > $2 returning message", [state, iso(now())]))[0];
+      if (!n) return page("That link has expired", again);
+      try {
+        const r = await h.x.connect(code, n.message, xReturn);
+        return r.ok ? page(`@${r.name} is connected`, "Winners will be posted there automatically. You can close this page.") : page("That's a different X account", `You approved it as @${r.name}. Switch to @${X_HANDLE} on X first. ${again}`);
+      } catch (err) { console.error("x connect", (err as Error).message); return page("X didn't accept it", `${(err as Error).message}. ${again}`); }
+    },
     "GET cron": async (req) => {
       if (!h.cronSecret || !same(req.headers.get("authorization") ?? "", `Bearer ${h.cronSecret}`)) throw new Stop(401, "No.");
       await engine.tick();
@@ -220,7 +246,7 @@ export function createApp(h: HttpEnv) {
         db.q("select signature,direction,lamports::text,fee_lamports::text,type,block_time,status from clk.treasury_tx order by slot desc limit 50"),
         db.q("select id::int,at,result from clk.tests order by id desc limit 5"), db.q("select * from clk.snapshots order by id desc limit 1"),
       ]);
-      return reply({ wallet, settings: s, blockers: engine.blockers(await engine.current()), signer: engine.e.signerAddress, livePayouts: engine.e.livePayouts, robotCheck: Boolean(h.turnstileSecret), feeRoute: await engine.get("fee_route"), balance: snap[0] ?? null, jobs, log, payouts, txs, tests });
+      return reply({ wallet, settings: s, blockers: engine.blockers(await engine.current()), signer: engine.e.signerAddress, livePayouts: engine.e.livePayouts, robotCheck: Boolean(h.turnstileSecret), xAccount: h.x ? ((await h.x.connected()) ? "connected" : "keys") : "off", feeRoute: await engine.get("fee_route"), balance: snap[0] ?? null, jobs, log, payouts, txs, tests });
     },
     "POST admin/test": async (req) => { const wallet = await admin(req); await body(req); await db.q("insert into clk.admin_log(wallet,action) values ($1,'practice round')", [wallet]); return reply(await engine.rehearse()); },
     "POST admin/set": async (req) => {

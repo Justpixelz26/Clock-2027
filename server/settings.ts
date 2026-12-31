@@ -2,7 +2,7 @@ import { MAX_PAYOUT, MIN_CAP, SOL } from "../shared/config.js";
 import type { Db } from "./db.js";
 
 export type Settings = {
-  mint: string | null; treasury: string | null; paused: boolean; xUrl: string | null; streamUrl: string | null;
+  mint: string | null; treasury: string | null; paused: boolean; xPosts: boolean; xLinks: boolean; xUrl: string | null; streamUrl: string | null;
   sponsorName: string | null; sponsorContact: string | null; rulesApproved: boolean;
   cap: bigint; minGift: bigint; feeReserve: bigint; collectThreshold: bigint; holderMinimum: bigint;
   intervalMinutes: number; startsAt: number | null; endsAt: number | null;
@@ -23,7 +23,7 @@ const link = (hosts: RegExp) => (v: unknown) => {
 };
 /** What the owner may change, and the limits on each. Changes never reach a gift that is already announced. */
 export const FIELDS: Record<keyof Settings, (v: any) => unknown> = {
-  mint: address, treasury: address, paused: bool, xUrl: link(/^(www\.)?(x|twitter)\.com$/), streamUrl: link(/^(www\.)?pump\.fun$/),
+  mint: address, treasury: address, paused: bool, xPosts: bool, xLinks: bool, xUrl: link(/^(www\.)?(x|twitter)\.com$/), streamUrl: link(/^(www\.)?pump\.fun$/),
   sponsorName: text, sponsorContact: text, rulesApproved: bool,
   cap: lamports(MIN_CAP, MAX_PAYOUT, "The cap must be 0.1 to 1 SOL"),
   minGift: lamports(1_000_000n, MIN_CAP, "The smallest gift must be 0.001 to 0.1 SOL"),
@@ -33,7 +33,7 @@ export const FIELDS: Record<keyof Settings, (v: any) => unknown> = {
   startsAt: time, endsAt: time,
 };
 export const DEFAULT_SETTINGS: Settings = {
-  mint: null, treasury: null, paused: false, xUrl: null, streamUrl: null, sponsorName: null, sponsorContact: null, rulesApproved: false,
+  mint: null, treasury: null, paused: false, xPosts: true, xLinks: true, xUrl: null, streamUrl: null, sponsorName: null, sponsorContact: null, rulesApproved: false,
   cap: MIN_CAP, minGift: 10_000_000n, feeReserve: 20_000_000n, collectThreshold: 10_000_000n, holderMinimum: 100_000_000_000n,
   intervalMinutes: 10, startsAt: null, endsAt: null,
 };
@@ -41,7 +41,7 @@ export const jsonSafe = (v: unknown): any => JSON.parse(JSON.stringify(v, (_, x)
 
 export async function loadSettings(db: Db): Promise<Settings> {
   const s: any = { ...DEFAULT_SETTINGS };
-  for (const { key, value } of await db.q("select key, value from clk.config where key <> 'holder_list'")) if (key in FIELDS) s[key] = FIELDS[key as keyof Settings](value);
+  for (const { key, value } of await db.q("select key, value from clk.config where key not in ('holder_list','x_tokens')")) if (key in FIELDS) s[key] = FIELDS[key as keyof Settings](value);
   return s;
 }
 export async function saveSetting(db: Db, wallet: string, key: string, value: unknown) {
