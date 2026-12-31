@@ -74,6 +74,7 @@ export class Engine {
     // Rounds first: a draw or a payment never waits behind bookkeeping.
     await this.job("rounds", `rounds:${min}`, async () => this.advance(await this.current()));
     await this.announce(saved).catch((e) => console.warn("announce", (e as Error).message));
+    await this.testPost().catch((e) => console.warn("test post", (e as Error).message));
     if (saved.mint && (await this.get<string>("mint_seen")) !== saved.mint)
       await this.job("launch", `launch:${min}`, async () => { if (!(await this.e.chain.exists(saved.mint!))) return "waiting for launch"; await this.put("mint_seen", saved.mint); return "live"; });
     const s = await this.current();
@@ -247,6 +248,16 @@ export class Engine {
       const text = winnerPost({ sol: sol(d.gift_lamports), winner: d.winner_wallet, payout: d.payout_signature, entries: Number(d.entry_count), round: Number(d.id), link: s.xLinks });
       try { return { post: await post(text) }; }
       catch (err) { if (/^X said/.test((err as Error).message)) throw err; return { unsure: (err as Error).message }; } // No answer may still mean it was posted, so it isn't sent twice.
+    });
+  }
+  /** One post the owner asked for, to check the connection. It waits until the account is connected and goes out once. */
+  async testPost() {
+    const t = await this.get<{ id: string; text: string }>("x_test");
+    if (!t || !this.e.x) return;
+    const post = await this.e.x.poster();
+    if (post) await this.job("xtest", `xtest:${t.id}`, async () => {
+      try { return { post: await post(t.text) }; }
+      catch (err) { if (/^X said/.test((err as Error).message)) throw err; return { unsure: (err as Error).message }; }
     });
   }
   private reload = async (id: unknown) => (await this.db.q(`select ${COLUMNS} from clk.drawings where id=$1`, [id]))[0];

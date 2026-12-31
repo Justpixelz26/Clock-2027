@@ -23,3 +23,7 @@ it("never posts a gift that isn't confirmed, and X problems never touch payments
 });
 it("only accepts the project's own account", async () => { const r = await rig("someone_else"); expect((await r.approve()).html).toContain("different X account"); expect(await r.x.connected()).toBe(false); });
 it("fits in one post", () => { const p = winnerPost({ sol: "0.9999", winner: "x".repeat(44), payout: "y".repeat(88), entries: 100_000, round: 9999, link: true }); expect(p.replace(/https:\S+/, "z".repeat(23)).length).toBeLessThanOrEqual(280); });
+it("sends the owner's test post once, only after the account is connected", async () => {
+  const r = await rig(); await r.engine.put("x_test", { id: "1", text: "Hello" }); await r.run(2); expect(r.sent()).toHaveLength(0);
+  await r.approve(); await r.run(3); expect(r.sent()).toEqual(["Hello"]);
+});
