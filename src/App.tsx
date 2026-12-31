@@ -59,7 +59,7 @@ export default function App() {
           <div className="foot">
             <div className="words"><h1>{newYear ? "It’s 2027. The gifts keep going" : "A New Year’s countdown that gives away SOL"}</h1><p>Every {s?.intervalMinutes ?? 10} minutes, creator fees from ${SITE.ticker} pay a gift to one random wallet. It’s free to enter, and you don’t need the coin.</p>
               <div className="acts"><a className="main" href="#enter">Enter giveaway</a>{s?.streamUrl && <a className="link" href={s.streamUrl} target="_blank" rel="noreferrer">Watch the stream</a>}</div></div>
-            <div className="sync"><p>{newYear ? "Happy New Year" : "January 1, 2027, 00:00:00 UTC"}</p><ChainStatus chain={chain} />{s?.mint && !s.launched && <p className="soft">$CLOCK hasn’t launched yet. The address at the top of this page is the only real one.</p>}{!s?.mint && <p className="soft">$CLOCK isn’t live yet. The contract address will appear at the top of this page.</p>}</div>
+            <div className="sync"><p>{newYear ? "Happy New Year" : "January 1, 2027, 00:00:00 UTC"}</p><ChainStatus chain={chain} /></div>
           </div>
         </section>
 

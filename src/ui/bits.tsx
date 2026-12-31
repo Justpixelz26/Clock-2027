@@ -10,7 +10,7 @@ export function ChainStatus({ chain }: { chain: Chain }) {
 export function giftLine(s: State | null, down: boolean): string {
   if (down) return "Gift data isn’t loading. Reconnecting…"; if (!s) return "Loading gifts…";
   if (s.stage === "ended") return "The giveaway has ended. Every past gift is listed below.";
-  if (s.stage === "setup") return s.launched ? "Gifts are being switched on. No round is running yet." : "Gifts start once $CLOCK is live on Pump.fun.";
+  if (s.stage === "setup") return "Each gift is paid from $CLOCK creator fees to one random wallet.";
   if (s.stage === "paused") return "Gifts are paused. Unused fees stay in the payout wallet.";
   const c = s.current.find((d) => +new Date(d.selectsAt) === s.nextAt), paying = s.current.find((d) => d.status === "paying" || d.status === "drawn");
   if (paying) return `Round ${paying.id} is drawn. Waiting for Solana to confirm the payment.`;

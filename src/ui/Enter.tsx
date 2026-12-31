@@ -25,7 +25,7 @@ export function Enter({ s, down }: { s: State | null; down: boolean }) {
     <div className="panel">
       <h2>Every wallet gets one bar</h2>
       <p className="lede">Sign a free message once and you’re in every round. You don’t need the coin. Holding more of it doesn’t get you more bars.</p>
-      {s && <dl className="counts"><div><dt>Wallets in the next draw</dt><dd>{s.eligible.toLocaleString("en-US")}</dd></div><div><dt>Signed up free</dt><dd>{s.signups.toLocaleString("en-US")}</dd></div><div><dt>In by holding $CLOCK</dt><dd>{s.holders ? s.holders.entered.toLocaleString("en-US") : "After launch"}</dd></div></dl>}
+      {s && <dl className="counts"><div><dt>Wallets in the next draw</dt><dd>{s.eligible.toLocaleString("en-US")}</dd></div><div><dt>Signed up free</dt><dd>{s.signups.toLocaleString("en-US")}</dd></div>{s.holders && <div><dt>In by holding $CLOCK</dt><dd>{s.holders.entered.toLocaleString("en-US")}</dd></div>}</dl>}
       <div className="desk">
         {me?.admin ? <><p>This is an owner wallet, so it can’t enter or win.</p><a className="main" href="/admin">Open admin</a></> : me?.wallet && isIn ? <>
           <p className="yes">{me.signedUp ? "You’re entered in every round from now on." : `You’re in automatically while this wallet holds ${min} $CLOCK.`}</p>
