@@ -1,4 +1,4 @@
-import { MAX_PAYOUT, MIN_CAP, SOL } from "../shared/config.js";
+import { MAX_PAYOUT, MINT, MIN_CAP, SOL } from "../shared/config.js";
 import type { Db } from "./db.js";
 
 export type Settings = {
@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export const jsonSafe = (v: unknown): any => JSON.parse(JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x)));
 
 export async function loadSettings(db: Db): Promise<Settings> {
-  const s: any = { ...DEFAULT_SETTINGS };
+  const s: any = { ...DEFAULT_SETTINGS, mint: MINT };
   for (const { key, value } of await db.q("select key, value from clk.config where key not in ('holder_list','x_tokens')")) if (key in FIELDS) s[key] = FIELDS[key as keyof Settings](value);
   return s;
 }

@@ -42,7 +42,7 @@ export function Rules({ s }: { s: State | null }) {
         <li><b>Sponsor.</b> {s?.sponsor ? `${s.sponsor.name}. Contact: ${s.sponsor.contact}.` : "To be announced before the first gift."} Pump.fun and Solana don’t sponsor or run this giveaway.</li>
       </ul>
       <dl className="addrs">
-        {s?.launched && s.mint && <div><dt>{SITE.name} coin</dt><dd><a href={solscan("token", s.mint)} target="_blank" rel="noreferrer">{s.mint}</a></dd></div>}
+        {s?.mint && <div><dt>{SITE.name} coin</dt><dd><a href={solscan("token", s.mint)} target="_blank" rel="noreferrer">{s.mint}</a></dd></div>}
         {s?.treasury && <div><dt>Payout wallet</dt><dd><a href={solscan("account", s.treasury)} target="_blank" rel="noreferrer">{s.treasury}</a></dd></div>}
         <div><dt>Solana clock account</dt><dd><a href={solscan("account", "SysvarC1ock11111111111111111111111111111111")} target="_blank" rel="noreferrer">SysvarC1ock11111111111111111111111111111111</a></dd></div>
         <div><dt>drand quicknet</dt><dd><a href={`https://api.drand.sh/${DRAND}/info`} target="_blank" rel="noreferrer">{DRAND}</a></dd></div>
