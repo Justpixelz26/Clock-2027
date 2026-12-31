@@ -31,7 +31,7 @@ export default function Stream() {
       {takeover && <div className="win" key={win.id} role="status"><Digits value={sol(win.gift, 4)} /><h1>SOL sent to</h1><p className="wallet"><span>{win.winner!.slice(0, 22)}</span><span>{win.winner!.slice(22)}</span></p><p>Round {win.id}, picked from {win.entries!.toLocaleString("en-US")} {win.entries === 1 ? "wallet" : "wallets"}. Payment confirmed on Solana.</p></div>}
       <footer>
         <div className="nx"><h2>Next gift</h2><Digits value={running ? ms(next!) : "--:--"} /><p>{giftLine(s, down)}</p></div>
-        <dl><div><dt>This gift</dt><dd className="green" data-wait={!(running && s.funds?.enough)}>{running && s.funds?.enough ? `${sol(s.funds.estimate, 4)} SOL` : "Pending"}</dd></div><div><dt>Given away so far</dt><dd>{sol(s?.totals.distributed ?? 0, 4)} SOL</dd></div></dl>
+        <dl><div><dt>This gift</dt><dd className="green" data-wait={!(running && s.funds?.enough)}>{running && s.funds?.enough ? `${sol(s.funds.estimate, 4)} SOL` : "Pending"}</dd></div><div><dt>Given away so far</dt><dd data-wait={!s}>{s ? `${sol(s.totals.distributed, 4)} SOL` : "Pending"}</dd></div></dl>
         <div className="log"><h2>{paid.length ? "Latest winners" : "Free to enter"}</h2>{paid.length ? <ol>{paid.map((d) => <li key={d.id}><span>{short(d.winner!)}</span><b>{sol(d.gift, 4)} SOL</b></li>)}</ol> : <p>Sign up once at {location.host} and you’re in every round. No purchase needed.</p>}</div>
       </footer>
       <p className="where">Enter free at <b>{location.host}</b>{s?.mint && s.launched && <code>{s.mint}</code>}</p>
